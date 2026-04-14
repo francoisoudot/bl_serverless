@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sales Dashboard - Salesforce</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%93%88%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a32;
+      --panel-2: #1a2244;
+      --border: #283157;
+      --text: #e6ecff;
+      --muted: #8a96c4;
+      --accent: #4f8cff;
+      --accent-2: #7c5cff;
+      --green: #2bd4a4;
+      --red: #ff5c7a;
+      --amber: #ffb547;
+      --shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f5f7fb;
+        --panel: #ffffff;
+        --panel-2: #f1f4fa;
+        --border: #e3e8f3;
+        --text: #1a2240;
+        --muted: #6b7592;
+        --shadow: 0 4px 16px rgba(31, 41, 75, 0.06);
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); text-decoration: none; }
+    .app { max-width: 1400px; margin: 0 auto; padding: 24px; }
+    header.top {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; margin-bottom: 24px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center; color: white; font-weight: 800;
+      box-shadow: var(--shadow);
+    }
+    .brand h1 { font-size: 18px; margin: 0; line-height: 1.1; }
+    .brand .sub { color: var(--muted); font-size: 12px; }
+    .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .controls input, .controls select, .controls button {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 8px; font-size: 14px;
+    }
+    .controls button {
+      cursor: pointer; transition: transform .05s ease, background .2s ease;
+      background: var(--accent); border-color: var(--accent); color: white; font-weight: 600;
+    }
+    .controls button:hover { transform: translateY(-1px); }
+    .controls .ghost {
+      background: var(--panel); color: var(--text); border-color: var(--border);
+    }
+    .last-update { color: var(--muted); font-size: 12px; }
+
+    .grid { display: grid; gap: 16px; }
+    .grid.kpis { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .grid.main {
+      grid-template-columns: 2fr 1fr;
+      margin-top: 16px;
+    }
+    .grid.bottom {
+      grid-template-columns: 1.3fr 1fr;
+      margin-top: 16px;
+    }
+    @media (max-width: 1024px) {
+      .grid.main, .grid.bottom { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px; box-shadow: var(--shadow);
+    }
+    .card h2 {
+      font-size: 13px; text-transform: uppercase; letter-spacing: .08em;
+      color: var(--muted); margin: 0 0 12px; font-weight: 600;
+    }
+    .card .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .kpi .value { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+    .kpi .delta { font-size: 12px; color: var(--muted); }
+    .kpi .delta.up { color: var(--green); }
+    .kpi .delta.down { color: var(--red); }
+    .kpi .bar {
+      margin-top: 12px; height: 6px; background: var(--panel-2); border-radius: 999px; overflow: hidden;
+    }
+    .kpi .bar > span {
+      display: block; height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      border-radius: 999px;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+    tr:last-child td { border-bottom: 0; }
+    tr:hover td { background: var(--panel-2); }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .stage-pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
+      background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+    }
+    .prob {
+      display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums;
+    }
+    .prob .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+    .prob.high .dot { background: var(--green); }
+    .prob.low .dot { background: var(--red); }
+
+    .chart-wrap { position: relative; height: 300px; }
+    .chart-wrap.tall { height: 360px; }
+
+    .empty {
+      padding: 32px 12px; text-align: center; color: var(--muted); font-size: 14px;
+    }
+    .error {
+      background: rgba(255, 92, 122, 0.08); border: 1px solid var(--red); color: var(--red);
+      padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 14px;
+    }
+    .skeleton {
+      display: inline-block; height: 28px; width: 80%;
+      background: linear-gradient(90deg, var(--panel-2), var(--border), var(--panel-2));
+      background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 6px;
+    }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+    .legend .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 6px; vertical-align: middle; }
+
+    footer.bottom {
+      margin-top: 24px; padding: 16px 4px; color: var(--muted); font-size: 12px;
+      display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <div class="brand-mark">SF</div>
+        <div>
+          <h1>Sales Dashboard</h1>
+          <div class="sub">Salesforce - Pipeline, key deals &amp; progress</div>
+        </div>
+      </div>
+      <div class="controls">
+        <label for="target" class="last-update">Quota Q</label>
+        <input id="target" type="number" min="0" step="10000" value="1000000" />
+        <select id="currency">
+          <option value="EUR">EUR</option>
+          <option value="USD">USD</option>
+          <option value="GBP">GBP</option>
+        </select>
+        <button id="refresh">Rafraichir</button>
+        <span class="last-update" id="last-update"></span>
+      </div>
+    </header>
+
+    <div id="error" class="error" style="display:none"></div>
+
+    <section class="grid kpis" id="kpis">
+      <div class="card kpi"><h2>Quota attainment (Q)</h2><div class="row"><div class="value"><span class="skeleton"></span></div></div></div>
+      <div class="card kpi"><h2>Forecast (Q)</h2><div class="row"><div class="value"><span class="skeleton"></span></div></div></div>
+      <div class="card kpi"><h2>Open pipeline</h2><div class="row"><div class="value"><span class="skeleton"></span></div></div></div>
+      <div class="card kpi"><h2>Win rate (Q)</h2><div class="row"><div class="value"><span class="skeleton"></span></div></div></div>
+    </section>
+
+    <section class="grid main">
+      <div class="card">
+        <h2>Pipeline par stage</h2>
+        <div class="chart-wrap"><canvas id="chart-pipeline"></canvas></div>
+        <div class="legend" id="pipeline-legend"></div>
+      </div>
+      <div class="card">
+        <h2>Progres vs quota</h2>
+        <div class="chart-wrap"><canvas id="chart-progress"></canvas></div>
+        <div id="progress-summary" style="margin-top: 12px; color: var(--muted); font-size: 13px;"></div>
+      </div>
+    </section>
+
+    <section class="grid bottom">
+      <div class="card">
+        <h2>Top deals ouverts</h2>
+        <table id="deals-table">
+          <thead>
+            <tr>
+              <th>Opportunite</th>
+              <th>Compte</th>
+              <th>Stage</th>
+              <th class="num">Montant</th>
+              <th class="num">Prob.</th>
+              <th>Closing</th>
+            </tr>
+          </thead>
+          <tbody><tr><td colspan="6" class="empty">Chargement...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Tendance won (6 mois)</h2>
+        <div class="chart-wrap"><canvas id="chart-trend"></canvas></div>
+      </div>
+    </section>
+
+    <section class="grid bottom" style="grid-template-columns: 1fr;">
+      <div class="card">
+        <h2>Activite recente (14j)</h2>
+        <table id="recent-table">
+          <thead>
+            <tr>
+              <th>Opportunite</th>
+              <th>Compte</th>
+              <th>Owner</th>
+              <th>Stage</th>
+              <th class="num">Montant</th>
+              <th>Modifiee</th>
+            </tr>
+          </thead>
+          <tbody><tr><td colspan="6" class="empty">Chargement...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="bottom">
+      <div>Donnees Salesforce - mise en cache <span id="ttl">5 min</span></div>
+      <div>API: <code>/api/dashboard</code></div>
+    </footer>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    const els = {
+      target: document.getElementById('target'),
+      currency: document.getElementById('currency'),
+      refresh: document.getElementById('refresh'),
+      lastUpdate: document.getElementById('last-update'),
+      kpis: document.getElementById('kpis'),
+      error: document.getElementById('error'),
+      pipelineLegend: document.getElementById('pipeline-legend'),
+      progressSummary: document.getElementById('progress-summary'),
+      dealsTable: document.querySelector('#deals-table tbody'),
+      recentTable: document.querySelector('#recent-table tbody'),
+    };
+
+    let charts = { pipeline: null, progress: null, trend: null };
+    let currency = 'EUR';
+
+    const palette = ['#4f8cff', '#7c5cff', '#2bd4a4', '#ffb547', '#ff5c7a', '#5fb3ff', '#b07cff', '#3edcae'];
+
+    function fmtCurrency(n) {
+      const v = Number(n) || 0;
+      try {
+        return new Intl.NumberFormat('fr-FR', {
+          style: 'currency', currency, maximumFractionDigits: 0,
+        }).format(v);
+      } catch (_) {
+        return `${Math.round(v).toLocaleString('fr-FR')} ${currency}`;
+      }
+    }
+    function fmtCompact(n) {
+      const v = Number(n) || 0;
+      try {
+        return new Intl.NumberFormat('fr-FR', {
+          notation: 'compact', maximumFractionDigits: 1,
+        }).format(v) + ' ' + currency;
+      } catch (_) { return fmtCurrency(v); }
+    }
+    function fmtDate(s) {
+      if (!s) return '-';
+      const d = new Date(s);
+      if (Number.isNaN(d.getTime())) return '-';
+      return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: '2-digit' });
+    }
+    function pct(v) { return `${(Number(v) || 0).toFixed(1)}%`; }
+
+    function probClass(p) {
+      if (p >= 70) return 'high';
+      if (p < 30) return 'low';
+      return '';
+    }
+
+    function showError(msg) {
+      els.error.textContent = msg;
+      els.error.style.display = 'block';
+    }
+    function clearError() {
+      els.error.style.display = 'none';
+      els.error.textContent = '';
+    }
+
+    function renderKpis(kpis, target) {
+      const items = [
+        {
+          title: 'Quota attainment (Q)',
+          value: pct(kpis.attainment),
+          sub: `${fmtCompact(kpis.quarterWon)} / ${fmtCompact(target)}`,
+          bar: Math.min(100, Number(kpis.attainment) || 0),
+        },
+        {
+          title: 'Forecast (Q)',
+          value: fmtCompact(kpis.quarterForecast),
+          sub: `${pct(kpis.forecastAttainment)} du quota`,
+          bar: Math.min(100, Number(kpis.forecastAttainment) || 0),
+        },
+        {
+          title: 'Open pipeline',
+          value: fmtCompact(kpis.openPipeline),
+          sub: `${kpis.totalOpenCount} opportunites ouvertes`,
+          bar: 100,
+        },
+        {
+          title: 'Win rate (Q)',
+          value: pct(kpis.winRate),
+          sub: `Taille moyenne: ${fmtCompact(kpis.avgKeyDealSize)}`,
+          bar: Math.min(100, Number(kpis.winRate) || 0),
+        },
+      ];
+
+      els.kpis.innerHTML = items.map((it) => `
+        <div class="card kpi">
+          <h2>${it.title}</h2>
+          <div class="row">
+            <div class="value">${it.value}</div>
+            <div class="delta">${it.sub}</div>
+          </div>
+          <div class="bar"><span style="width:${it.bar}%"></span></div>
+        </div>
+      `).join('');
+    }
+
+    function renderPipeline(stages) {
+      const labels = stages.map((s) => s.stage);
+      const amounts = stages.map((s) => s.amount);
+      const weighted = stages.map((s) => s.weightedAmount);
+
+      if (charts.pipeline) charts.pipeline.destroy();
+      const ctx = document.getElementById('chart-pipeline').getContext('2d');
+      charts.pipeline = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Pipeline brut',
+              data: amounts,
+              backgroundColor: '#4f8cff',
+              borderRadius: 6,
+            },
+            {
+              label: 'Pondere',
+              data: weighted,
+              backgroundColor: '#7c5cff',
+              borderRadius: 6,
+            },
+          ],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { display: true, labels: { color: cssVar('--muted') } },
+            tooltip: {
+              callbacks: {
+                label: (c) => `${c.dataset.label}: ${fmtCurrency(c.parsed.y)}`,
+              },
+            },
+          },
+          scales: {
+            x: { ticks: { color: cssVar('--muted') }, grid: { display: false } },
+            y: {
+              ticks: { color: cssVar('--muted'), callback: (v) => fmtCompact(v) },
+              grid: { color: cssVar('--border') },
+            },
+          },
+        },
+      });
+
+      els.pipelineLegend.innerHTML = stages.map((s, i) => `
+        <span><span class="swatch" style="background:${palette[i % palette.length]}"></span>${s.stage}: <strong>${fmtCompact(s.amount)}</strong> (${pct(s.shareOfPipeline)})</span>
+      `).join('');
+    }
+
+    function renderProgress(progress, target) {
+      const won = Number(progress.won) || 0;
+      const openWeighted = Number(progress.openWeighted) || 0;
+      const gap = Math.max(0, target - won - openWeighted);
+
+      if (charts.progress) charts.progress.destroy();
+      const ctx = document.getElementById('chart-progress').getContext('2d');
+      charts.progress = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Won', 'Forecast pondere', 'Reste a faire'],
+          datasets: [{
+            data: [won, openWeighted, gap],
+            backgroundColor: ['#2bd4a4', '#4f8cff', '#283157'],
+            borderWidth: 0,
+          }],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          cutout: '70%',
+          plugins: {
+            legend: { position: 'bottom', labels: { color: cssVar('--muted') } },
+            tooltip: {
+              callbacks: { label: (c) => `${c.label}: ${fmtCurrency(c.parsed)}` },
+            },
+          },
+        },
+      });
+
+      els.progressSummary.innerHTML = `
+        Won: <strong>${fmtCompact(progress.won)}</strong>
+        &nbsp;&middot;&nbsp; Forecast: <strong>${fmtCompact(progress.forecast)}</strong>
+        &nbsp;&middot;&nbsp; Gap: <strong>${fmtCompact(progress.gapToTarget)}</strong>
+      `;
+    }
+
+    function renderTrend(trend) {
+      if (charts.trend) charts.trend.destroy();
+      const ctx = document.getElementById('chart-trend').getContext('2d');
+      charts.trend = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: trend.map((t) => t.month),
+          datasets: [{
+            label: 'Won',
+            data: trend.map((t) => t.amount),
+            borderColor: '#2bd4a4',
+            backgroundColor: 'rgba(43, 212, 164, 0.15)',
+            tension: 0.35, fill: true, pointRadius: 4,
+          }],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (c) => `${c.parsed.y ? fmtCurrency(c.parsed.y) : '0'}` } },
+          },
+          scales: {
+            x: { ticks: { color: cssVar('--muted') }, grid: { display: false } },
+            y: {
+              ticks: { color: cssVar('--muted'), callback: (v) => fmtCompact(v) },
+              grid: { color: cssVar('--border') },
+            },
+          },
+        },
+      });
+    }
+
+    function renderDeals(deals) {
+      if (!deals.length) {
+        els.dealsTable.innerHTML = '<tr><td colspan="6" class="empty">Aucun deal ouvert.</td></tr>';
+        return;
+      }
+      els.dealsTable.innerHTML = deals.map((d) => `
+        <tr>
+          <td><strong>${escapeHtml(d.name)}</strong><br><span class="stage-pill">${escapeHtml(d.owner || '-')}</span></td>
+          <td>${escapeHtml(d.account || '-')}</td>
+          <td><span class="stage-pill">${escapeHtml(d.stage || '-')}</span></td>
+          <td class="num"><strong>${fmtCurrency(d.amount)}</strong><br><span class="stage-pill">pond. ${fmtCompact(d.weightedAmount)}</span></td>
+          <td class="num"><span class="prob ${probClass(d.probability)}"><span class="dot"></span>${pct(d.probability)}</span></td>
+          <td>${fmtDate(d.closeDate)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderRecent(recent) {
+      if (!recent.length) {
+        els.recentTable.innerHTML = '<tr><td colspan="6" class="empty">Aucune activite recente.</td></tr>';
+        return;
+      }
+      els.recentTable.innerHTML = recent.map((d) => `
+        <tr>
+          <td><strong>${escapeHtml(d.name)}</strong></td>
+          <td>${escapeHtml(d.account || '-')}</td>
+          <td>${escapeHtml(d.owner || '-')}</td>
+          <td><span class="stage-pill">${escapeHtml(d.stage || '-')}</span></td>
+          <td class="num">${fmtCurrency(d.amount)}</td>
+          <td>${fmtDate(d.lastModified)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+      })[c]);
+    }
+
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888';
+    }
+
+    async function load() {
+      clearError();
+      const target = encodeURIComponent(els.target.value || '0');
+      try {
+        const res = await fetch(`/api/dashboard?target=${target}&limit=10`, { credentials: 'omit' });
+        if (!res.ok) {
+          const txt = await res.text();
+          throw new Error(`API ${res.status}: ${txt.slice(0, 200)}`);
+        }
+        const data = await res.json();
+        currency = els.currency.value || data.currency || 'EUR';
+
+        renderKpis(data.kpis, data.target);
+        renderPipeline(data.pipeline.stages);
+        renderProgress(data.progress, data.target);
+        renderTrend(data.trend);
+        renderDeals(data.keyDeals);
+        renderRecent(data.recent);
+
+        const when = new Date(data.generatedAt);
+        els.lastUpdate.textContent = `Maj: ${when.toLocaleTimeString('fr-FR')}`;
+      } catch (err) {
+        console.error(err);
+        showError(`Impossible de charger les donnees Salesforce: ${err.message}`);
+      }
+    }
+
+    els.refresh.addEventListener('click', load);
+    els.target.addEventListener('change', load);
+    els.currency.addEventListener('change', load);
+
+    load();
+    // Auto-refresh every 5 minutes
+    setInterval(load, 5 * 60 * 1000);
+  })();
+  </script>
+</body>
+</html>

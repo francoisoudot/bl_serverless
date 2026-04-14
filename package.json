@@ -1,0 +1,37 @@
+{
+  "name": "bl-serverless",
+  "version": "1.0.0",
+  "description": "Salesforce integration dashboard - serverless backend exposing key deals, pipeline progress, and KPIs to a clear web UI.",
+  "main": "src/handlers/dashboard.js",
+  "scripts": {
+    "start": "serverless offline",
+    "deploy": "serverless deploy",
+    "deploy:prod": "serverless deploy --stage prod",
+    "logs": "serverless logs -f dashboard -t",
+    "test": "node --test test/*.test.js",
+    "lint": "eslint src/"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "jsforce": "^2.0.0-beta.29",
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "serverless": "^3.38.0",
+    "serverless-offline": "^13.3.3",
+    "serverless-dotenv-plugin": "^6.0.0",
+    "eslint": "^8.57.0"
+  },
+  "keywords": [
+    "salesforce",
+    "serverless",
+    "dashboard",
+    "pipeline",
+    "crm",
+    "aws-lambda"
+  ],
+  "author": "",
+  "license": "MIT"
+}
